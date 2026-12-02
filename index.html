@@ -1,0 +1,2002 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SKYFORGE: INFINITE REALMS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --realm-primary: #34d399;
+      --realm-secondary: #059669;
+      --realm-glow: rgba(52, 211, 153, 0.35);
+      --realm-bg: #081214;
+      --block-top: #4ade80;
+      --block-front: #166534;
+      --block-side: #14532d;
+      --block-core: #86efac;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #070b14;
+      color: #f1f5f9;
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Custom Scrollbar for Upgrade Lists */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.6);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(71, 85, 105, 0.8);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 1);
+    }
+
+    /* Isometric / 3D-Beveled Voxel Block Styling */
+    .voxel-stage {
+      perspective: 900px;
+    }
+
+    .voxel-block-wrapper {
+      position: relative;
+      width: 210px;
+      height: 210px;
+      cursor: pointer;
+      transition: transform 0.08s cubic-bezier(0.22, 1, 0.36, 1), filter 0.15s ease;
+    }
+
+    @media (min-width: 640px) {
+      .voxel-block-wrapper {
+        width: 245px;
+        height: 245px;
+      }
+    }
+
+    .voxel-block-wrapper:hover {
+      transform: translateY(-4px) scale(1.02);
+    }
+
+    .voxel-block-wrapper:active,
+    .voxel-hit {
+      transform: scale(0.92) rotate(-1.5deg) !important;
+    }
+
+    .voxel-cube {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 22px;
+      background: linear-gradient(145deg, var(--block-top) 0%, var(--block-front) 52%, var(--block-side) 100%);
+      box-shadow:
+        0 22px 45px rgba(0, 0, 0, 0.7),
+        0 0 45px var(--realm-glow),
+        inset 0 6px 0 rgba(255, 255, 255, 0.38),
+        inset 0 -10px 0 rgba(0, 0, 0, 0.45),
+        inset 6px 0 0 rgba(255, 255, 255, 0.16),
+        inset -8px 0 0 rgba(0, 0, 0, 0.3);
+      border: 3px solid rgba(255, 255, 255, 0.25);
+      overflow: hidden;
+    }
+
+    /* Voxel Grid Pixel Pattern Overlay */
+    .voxel-grid-overlay {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.07) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+      background-size: 25% 25%;
+      pointer-events: none;
+    }
+
+    /* Glowing Ore Veins Inside the Block */
+    .voxel-vein {
+      position: absolute;
+      border-radius: 6px;
+      background: var(--block-core);
+      box-shadow: 0 0 14px var(--block-core);
+      opacity: 0.85;
+      pointer-events: none;
+      transition: background 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    /* Glowing Critical Weak-Spot Target */
+    .weak-spot {
+      position: absolute;
+      width: 44px;
+      height: 44px;
+      transform: translate(-50%, -50%);
+      border-radius: 9999px;
+      background: radial-gradient(circle, #ffffff 0%, #fde047 45%, rgba(245, 158, 11, 0.1) 75%);
+      border: 2px solid #fef08a;
+      box-shadow: 0 0 22px #facc15, 0 0 38px #f59e0b;
+      cursor: pointer;
+      z-index: 20;
+      animation: pulseTarget 0.75s infinite alternate ease-in-out;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .weak-spot::after {
+      content: '';
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background: #ffffff;
+      box-shadow: 0 0 8px #fff;
+    }
+
+    @keyframes pulseTarget {
+      0% { transform: translate(-50%, -50%) scale(0.88); }
+      100% { transform: translate(-50%, -50%) scale(1.16); }
+    }
+
+    /* Frenzy Aura Pulse */
+    .frenzy-ring {
+      position: absolute;
+      inset: -14px;
+      border-radius: 30px;
+      border: 2px dashed var(--realm-primary);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .frenzy-active .frenzy-ring {
+      opacity: 0.85;
+      animation: spinSlow 6s linear infinite;
+    }
+
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    /* Screen Shake Animation */
+    @keyframes shakeArena {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-6px, 4px); }
+      40% { transform: translate(6px, -4px); }
+      60% { transform: translate(-4px, -3px); }
+      80% { transform: translate(4px, 3px); }
+    }
+
+    .arena-shake {
+      animation: shakeArena 0.24s ease-in-out;
+    }
+
+    /* Floating Damage & Loot Text */
+    .float-popup {
+      position: absolute;
+      pointer-events: none;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 800;
+      z-index: 30;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+      animation: floatUpFade 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      white-space: nowrap;
+    }
+
+    @keyframes floatUpFade {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, 0) scale(0.85);
+      }
+      20% {
+        transform: translate(-50%, -14px) scale(1.12);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -68px) scale(0.95);
+      }
+    }
+
+    /* Shatter Particle */
+    .shard-particle {
+      position: absolute;
+      pointer-events: none;
+      border-radius: 3px;
+      z-index: 25;
+      transition: transform 0.65s cubic-bezier(0.12, 0.8, 0.28, 1), opacity 0.65s ease-out;
+    }
+
+    /* Beveled Voxel Button Utility */
+    .voxel-btn {
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.22), inset 0 -3px 0 rgba(0, 0, 0, 0.35);
+      transition: transform 0.08s ease, filter 0.15s ease, background-color 0.15s ease;
+    }
+    .voxel-btn:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+    .voxel-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), inset 0 -1px 0 rgba(0, 0, 0, 0.35);
+    }
+    .voxel-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 flex flex-col min-h-screen">
+
+  <!-- TOP RESOURCE & UTILITY HEADER -->
+  <header class="sticky top-0 z-40 bg-slate-900/90 backdrop-blur-md border-b border-slate-800 px-3 sm:px-6 py-2.5 shadow-lg">
+    <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2.5">
+      <!-- Brand & Realm Badge -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-600 flex items-center justify-center shadow-md border border-white/25">
+          <!-- Voxel Pickaxe SVG -->
+          <svg class="w-5 h-5 text-slate-950" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M14.7 3.3a1 1 0 0 1 1.4 0l4.6 4.6a1 1 0 0 1 0 1.4l-2.1 2.1-2.8-2.8-8.5 8.5 1.4 1.4-2.1 2.1-4.2-4.2 2.1-2.1 1.4 1.4 8.5-8.5-2.8-2.8 3.1-3.1z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-black tracking-wider bg-gradient-to-r from-emerald-300 via-cyan-300 to-indigo-300 bg-clip-text text-transparent">
+              SKYFORGE: INFINITE REALMS
+            </h1>
+            <span id="prestigeBadge" class="hidden text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-400/40">
+              ★ ASCENSION <span id="ascensionCountHud">0</span>
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 font-medium">
+            DPS: <span id="hudDps" class="font-mono-num text-cyan-300 font-bold">0</span>/s &bull;
+            Click Power: <span id="hudClickDmg" class="font-mono-num text-emerald-300 font-bold">1</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Currencies Strip -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <!-- Primary Ore / Gold Coins -->
+        <div class="bg-slate-800/90 border border-amber-500/30 rounded-xl px-3 py-1.5 flex items-center gap-2 shadow-inner">
+          <span class="w-3.5 h-3.5 rounded-sm bg-gradient-to-br from-yellow-300 to-amber-600 inline-block shadow"></span>
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-amber-300/80 font-bold leading-none">Gold Ore</div>
+            <div id="hudGold" class="font-mono-num text-sm sm:text-base font-extrabold text-amber-300 leading-tight">0</div>
+          </div>
+        </div>
+
+        <!-- Rare Gems Breakdown -->
+        <div class="bg-slate-800/90 border border-slate-700 rounded-xl px-3 py-1.5 flex items-center gap-3 text-xs">
+          <div class="flex items-center gap-1" title="Emeralds (Dropped from blocks)">
+            <span class="w-2.5 h-2.5 rotate-45 bg-emerald-400 inline-block shadow shadow-emerald-400/50"></span>
+            <span id="hudEmerald" class="font-mono-num font-bold text-emerald-300">0</span>
+          </div>
+          <div class="flex items-center gap-1" title="Rubies (Dropped from deeper blocks)">
+            <span class="w-2.5 h-2.5 rotate-45 bg-rose-500 inline-block shadow shadow-rose-500/50"></span>
+            <span id="hudRuby" class="font-mono-num font-bold text-rose-300">0</span>
+          </div>
+          <div class="flex items-center gap-1" title="Sapphires (Dropped from rare blocks)">
+            <span class="w-2.5 h-2.5 rotate-45 bg-sky-400 inline-block shadow shadow-sky-400/50"></span>
+            <span id="hudSapphire" class="font-mono-num font-bold text-sky-300">0</span>
+          </div>
+          <div class="flex items-center gap-1" title="Void Shards (Dropped from high-tier realms & bosses)">
+            <span class="w-2.5 h-2.5 rotate-45 bg-purple-400 inline-block shadow shadow-purple-400/50"></span>
+            <span id="hudVoid" class="font-mono-num font-bold text-purple-300">0</span>
+          </div>
+        </div>
+
+        <!-- Astral Shards (Prestige Currency) -->
+        <div class="bg-indigo-950/80 border border-indigo-400/40 rounded-xl px-3 py-1.5 flex items-center gap-2">
+          <span class="text-indigo-300 text-sm">✦</span>
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-indigo-300 font-bold leading-none">Astral Shards</div>
+            <div id="hudAstral" class="font-mono-num text-sm font-extrabold text-indigo-200 leading-tight">0</div>
+          </div>
+        </div>
+
+        <!-- Sound & Save Controls -->
+        <div class="flex items-center gap-1.5">
+          <button id="btnMute" class="voxel-btn bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl p-2 text-xs font-bold" title="Toggle Sound">
+            <span id="muteLabel">🔊</span>
+          </button>
+          <button id="btnSaveModal" class="voxel-btn bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-300" title="Save / Export / Reset">
+            ⚙️
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN TWO-COLUMN WORKSPACE -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-stretch">
+
+    <!-- LEFT / CENTER: INTERACTIVE VOXEL MINING ARENA (5 COLS ON LG) -->
+    <section id="miningArena" class="lg:col-span-5 rounded-2xl bg-slate-900/85 border border-slate-800 p-4 sm:p-5 flex flex-col justify-between relative overflow-hidden shadow-2xl">
+      <!-- Ambient Realm Gradient Backdrop -->
+      <div id="arenaBackdrop" class="absolute inset-0 opacity-25 pointer-events-none transition-all duration-500" style="background: radial-gradient(circle at 50% 45%, var(--realm-primary), transparent 70%);"></div>
+
+      <!-- Top Realm Selector & Stage Counter -->
+      <div class="relative z-10 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <button id="btnPrevRealm" class="voxel-btn bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-extrabold text-slate-200">
+            ◀ PREV
+          </button>
+          <div class="text-center flex-1">
+            <div class="text-[11px] uppercase tracking-widest font-bold text-slate-400">Active Realm</div>
+            <div id="realmName" class="text-base sm:text-lg font-black tracking-wide text-emerald-300">1. VERDANT QUARRY</div>
+          </div>
+          <button id="btnNextRealm" class="voxel-btn bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-extrabold text-slate-200">
+            NEXT ▶
+          </button>
+        </div>
+
+        <!-- Realm Multiplier & Block Depth Info -->
+        <div class="flex items-center justify-between bg-slate-950/70 border border-slate-800/90 rounded-xl px-3.5 py-2 text-xs">
+          <div>
+            <span class="text-slate-400">Depth:</span>
+            <span id="blockDepth" class="font-mono-num font-bold text-white">Layer 1</span>
+            <span id="bossTag" class="hidden ml-1.5 px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-extrabold text-[10px]">TITAN CORE</span>
+          </div>
+          <div>
+            <span class="text-slate-400">Realm Loot:</span>
+            <span id="realmMult" class="font-mono-num font-bold text-amber-300">1.0x</span>
+          </div>
+        </div>
+
+        <!-- Mining Frenzy Combo Meter -->
+        <div class="bg-slate-950/70 border border-slate-800/90 rounded-xl px-3.5 py-2">
+          <div class="flex justify-between items-center text-xs mb-1">
+            <span class="font-bold tracking-wider uppercase text-slate-300 flex items-center gap-1.5">
+              <span>🔥 Mining Frenzy</span>
+              <span id="comboMultText" class="font-mono-num text-amber-300 font-extrabold">1.0x</span>
+            </span>
+            <span class="text-[11px] text-slate-400">Click rapidly to charge!</span>
+          </div>
+          <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+            <div id="comboBar" class="h-full w-0 bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 transition-all duration-100"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center Interactive Voxel Block Stage -->
+      <div class="relative z-10 my-5 flex flex-col items-center justify-center flex-1 voxel-stage">
+        <!-- Block Name & HP -->
+        <div class="mb-4 text-center">
+          <div id="blockTitle" class="text-sm sm:text-base font-extrabold tracking-wide text-slate-100">Mossy Copper Node</div>
+          <div class="font-mono-num text-xs text-slate-400 mt-0.5">
+            HP: <span id="blockHpText" class="text-white font-bold">10</span> / <span id="blockMaxHpText">10</span>
+          </div>
+        </div>
+
+        <!-- 3D Beveled Voxel Block -->
+        <div id="blockWrapper" class="voxel-block-wrapper">
+          <div class="frenzy-ring"></div>
+          <div id="voxelCube" class="voxel-cube">
+            <div class="voxel-grid-overlay"></div>
+            <!-- Procedural Ore Veins -->
+            <div class="voxel-vein w-7 h-5 top-6 left-7"></div>
+            <div class="voxel-vein w-9 h-6 bottom-9 right-7"></div>
+            <div class="voxel-vein w-5 h-5 top-16 right-10"></div>
+            <div class="voxel-vein w-6 h-4 bottom-7 left-10"></div>
+
+            <!-- Dynamic SVG Crack Overlay -->
+            <svg id="crackSvg" class="absolute inset-0 w-full h-full pointer-events-none opacity-0 transition-opacity duration-100" viewBox="0 0 100 100">
+              <path id="crackPath1" d="M50 50 L36 32 L22 36 M36 32 L40 16" stroke="rgba(15,23,42,0.85)" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+              <path id="crackPath2" d="M50 50 L68 38 L82 44 M68 38 L72 20" stroke="rgba(15,23,42,0.85)" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+              <path id="crackPath3" d="M50 50 L42 70 L28 78 M42 70 L54 86 M50 50 L70 66 L84 74" stroke="rgba(15,23,42,0.9)" stroke-width="3" fill="none" stroke-linecap="round"/>
+            </svg>
+          </div>
+
+          <!-- Critical Weak-Spot Target (Appears dynamically) -->
+          <div id="weakSpot" class="weak-spot hidden" style="top: 35%; left: 65%;" title="CRITICAL WEAK SPOT! Click for massive shatter damage!"></div>
+        </div>
+
+        <!-- Block Health Progress Bar -->
+        <div class="w-full max-w-[280px] mt-5">
+          <div class="w-full h-3.5 bg-slate-950 border border-slate-700/80 rounded-full overflow-hidden p-0.5 shadow-inner">
+            <div id="blockHpBar" class="h-full w-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-75"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Active Relic Abilities Bar -->
+      <div class="relative z-10 bg-slate-950/75 border border-slate-800 rounded-xl p-3">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">⚡ Forge Skills (Unlock in Relics)</span>
+          <span class="text-[11px] text-slate-500">Tap block or press SPACE</span>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <button id="skillMeteor" class="voxel-btn bg-slate-800 border border-slate-700 rounded-xl p-2 text-left relative overflow-hidden" disabled>
+            <div class="text-xs font-extrabold text-orange-300 truncate">☄️ Meteor</div>
+            <div id="skillMeteorSub" class="text-[10px] text-slate-400 font-mono-num">Locked</div>
+          </button>
+          <button id="skillOverclock" class="voxel-btn bg-slate-800 border border-slate-700 rounded-xl p-2 text-left relative overflow-hidden" disabled>
+            <div class="text-xs font-extrabold text-cyan-300 truncate">⚡ Overclock</div>
+            <div id="skillOverclockSub" class="text-[10px] text-slate-400 font-mono-num">Locked</div>
+          </button>
+          <button id="skillGolden" class="voxel-btn bg-slate-800 border border-slate-700 rounded-xl p-2 text-left relative overflow-hidden" disabled>
+            <div class="text-xs font-extrabold text-amber-300 truncate">👑 Gold Vein</div>
+            <div id="skillGoldenSub" class="text-[10px] text-slate-400 font-mono-num">Locked</div>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: DEEP PROGRESSION & AUTOMATION TABS (7 COLS ON LG) -->
+    <section class="lg:col-span-7 rounded-2xl bg-slate-900/85 border border-slate-800 flex flex-col overflow-hidden shadow-2xl">
+      <!-- Navigation Tabs -->
+      <nav class="grid grid-cols-5 bg-slate-950/80 border-b border-slate-800 p-1.5 gap-1">
+        <button data-tab="pickaxes" class="tab-btn active-tab rounded-xl py-2 px-1 text-xs sm:text-sm font-extrabold transition-all bg-slate-800 text-emerald-300 border border-emerald-500/40">
+          ⛏️ Pickaxes
+        </button>
+        <button data-tab="miners" class="tab-btn rounded-xl py-2 px-1 text-xs sm:text-sm font-extrabold transition-all text-slate-400 hover:text-slate-200">
+          🤖 Miners
+        </button>
+        <button data-tab="relics" class="tab-btn rounded-xl py-2 px-1 text-xs sm:text-sm font-extrabold transition-all text-slate-400 hover:text-slate-200">
+          🔮 Relics
+        </button>
+        <button data-tab="prestige" class="tab-btn rounded-xl py-2 px-1 text-xs sm:text-sm font-extrabold transition-all text-slate-400 hover:text-slate-200">
+          🌌 Rebirth
+        </button>
+        <button data-tab="quests" class="tab-btn rounded-xl py-2 px-1 text-xs sm:text-sm font-extrabold transition-all text-slate-400 hover:text-slate-200 relative">
+          🏆 Quests
+          <span id="questBadge" class="hidden absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">!</span>
+        </button>
+      </nav>
+
+      <!-- Tab Content Scrollable Container -->
+      <div class="p-4 sm:p-5 flex-1 overflow-y-auto max-h-[680px]">
+
+        <!-- TAB 1: PICKAXES & ENCHANTS -->
+        <div id="tab-pickaxes" class="tab-panel space-y-5">
+          <!-- Current Pickaxe Hero Card -->
+          <div class="bg-gradient-to-r from-slate-800/90 to-slate-800/50 border border-emerald-500/30 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-3.5">
+              <div id="currentPickIcon" class="w-14 h-14 rounded-2xl bg-slate-900 border-2 border-emerald-400/50 flex items-center justify-center text-2xl shadow-lg">
+                ⛏️
+              </div>
+              <div>
+                <div class="text-[11px] uppercase tracking-wider font-bold text-emerald-400">Equipped Pickaxe (Tier <span id="pickTierNum">1</span>/12)</div>
+                <h2 id="pickName" class="text-lg font-black text-white">Rustic Timber Pick</h2>
+                <p class="text-xs text-slate-300 mt-0.5">
+                  Base Power: <span id="pickPowerText" class="font-mono-num font-bold text-emerald-300">1</span> &bull;
+                  Level: <span id="pickLevelText" class="font-mono-num font-bold text-cyan-300">1</span>
+                </p>
+              </div>
+            </div>
+            <button id="btnUpgradePickLevel" class="voxel-btn w-full sm:w-auto bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black text-xs sm:text-sm px-4 py-3 rounded-xl">
+              Sharpen (+25% Pwr)<br/>
+              <span id="pickSharpenCost" class="font-mono-num text-xs font-extrabold">15 Gold</span>
+            </button>
+          </div>
+
+          <!-- Forge Next Pickaxe Tier Banner -->
+          <div id="nextPickCard" class="bg-slate-950/75 border border-amber-500/30 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div>
+              <div class="text-[11px] uppercase tracking-wider font-bold text-amber-400">Next Pickaxe Blueprint</div>
+              <div id="nextPickName" class="text-base font-extrabold text-white">Forged Copper Pickaxe</div>
+              <div id="nextPickStats" class="text-xs text-slate-400 mt-0.5">Unlocks 4.5x Base Mining Power</div>
+            </div>
+            <button id="btnCraftNextPick" class="voxel-btn w-full sm:w-auto bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs sm:text-sm px-4 py-2.5 rounded-xl">
+              Craft Tier <span id="nextPickTier">2</span><br/>
+              <span id="nextPickCost" class="font-mono-num text-xs font-extrabold">250 Gold</span>
+            </button>
+          </div>
+
+          <!-- Enchantment Table Section -->
+          <div>
+            <div class="flex items-center justify-between mb-2.5">
+              <h3 class="text-sm font-black uppercase tracking-wider text-purple-300">✨ Arcane Enchantment Table</h3>
+              <span class="text-xs text-slate-400">Permanent Pickaxe Runes</span>
+            </div>
+            <div id="enchantList" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+          </div>
+        </div>
+
+        <!-- TAB 2: AUTO-MINERS & DRONES -->
+        <div id="tab-miners" class="tab-panel hidden space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-950/70 border border-slate-800 rounded-xl p-3">
+            <div>
+              <h3 class="text-sm font-black text-cyan-300">Automated Mining Fleet</h3>
+              <p class="text-xs text-slate-400">Every 25 levels doubles that machine's output!</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs text-slate-400 font-bold mr-1">Buy:</span>
+              <button data-buy="1" class="buy-mult-btn voxel-btn bg-cyan-600 text-slate-950 font-black text-xs px-2.5 py-1.5 rounded-lg">1x</button>
+              <button data-buy="10" class="buy-mult-btn voxel-btn bg-slate-800 text-slate-300 font-black text-xs px-2.5 py-1.5 rounded-lg">10x</button>
+              <button data-buy="25" class="buy-mult-btn voxel-btn bg-slate-800 text-slate-300 font-black text-xs px-2.5 py-1.5 rounded-lg">25x</button>
+            </div>
+          </div>
+          <div id="minerList" class="space-y-2.5"></div>
+        </div>
+
+        <!-- TAB 3: RELIC FORGE / CRAFTING -->
+        <div id="tab-relics" class="tab-panel hidden space-y-4">
+          <div class="bg-slate-950/70 border border-purple-500/30 rounded-xl p-3.5">
+            <h3 class="text-sm font-black text-purple-300">🔮 Ancient Relic Forge</h3>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Break blocks to find <span class="text-emerald-300 font-bold">Emeralds</span>, <span class="text-rose-300 font-bold">Rubies</span>, <span class="text-sky-300 font-bold">Sapphires</span>, and <span class="text-purple-300 font-bold">Void Shards</span> to craft permanent artifacts &amp; active skills.
+            </p>
+          </div>
+          <div id="relicList" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        </div>
+
+        <!-- TAB 4: PRESTIGE / ASCENSION -->
+        <div id="tab-prestige" class="tab-panel hidden space-y-4">
+          <div class="bg-gradient-to-br from-indigo-950 via-slate-900 to-purple-950 border border-indigo-400/40 rounded-2xl p-4 sm:p-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <span class="text-[11px] font-black uppercase tracking-widest text-indigo-300">World Rebirth System</span>
+                <h3 class="text-xl font-black text-white mt-0.5">Ascend to Higher Plane</h3>
+                <p class="text-xs text-slate-300 mt-1 max-w-md">
+                  Reset your Gold, Pickaxe tier, and Miners to crystallize your lifetime earnings into <span class="text-indigo-300 font-bold">Astral Shards</span>. Each Astral Shard grants <span class="text-emerald-300 font-bold">+10% Global Damage &amp; Gold</span> permanently!
+                </p>
+              </div>
+              <div class="bg-slate-950/80 border border-indigo-400/30 rounded-xl p-3.5 text-center min-w-[180px]">
+                <div class="text-[11px] text-slate-400 font-bold uppercase">Claimable on Rebirth</div>
+                <div class="font-mono-num text-2xl font-black text-indigo-300 my-1">+<span id="pendingAstral">0</span> ✦</div>
+                <button id="btnPrestige" class="voxel-btn w-full bg-indigo-500 hover:bg-indigo-400 text-slate-950 font-black text-xs py-2.5 px-3 rounded-xl">
+                  REBIRTH NOW
+                </button>
+              </div>
+            </div>
+            <div class="mt-3 pt-3 border-t border-indigo-500/20 flex flex-wrap gap-4 text-xs">
+              <div>Current Astral Bonus: <span id="astralBonusText" class="font-mono-num font-bold text-emerald-300">+0%</span></div>
+              <div>Lifetime Gold Mined: <span id="lifetimeGoldText" class="font-mono-num font-bold text-amber-300">0</span></div>
+            </div>
+          </div>
+
+          <div>
+            <h4 class="text-sm font-black uppercase tracking-wider text-indigo-300 mb-2.5">🌌 Starlight Constellation Tree</h4>
+            <div id="starlightList" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+          </div>
+        </div>
+
+        <!-- TAB 5: QUESTS & MILESTONES -->
+        <div id="tab-quests" class="tab-panel hidden space-y-3">
+          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-black text-amber-300">🏆 Realm Expeditions &amp; Milestones</h3>
+              <p class="text-xs text-slate-400">Complete objectives for instant Gold, Gems &amp; Astral Shards.</p>
+            </div>
+            <div class="text-xs font-mono-num font-bold text-slate-300">
+              Completed: <span id="questProgressCount" class="text-emerald-300">0</span> / <span id="questTotalCount">0</span>
+            </div>
+          </div>
+          <div id="questList" class="space-y-2.5"></div>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <!-- OFFLINE PROGRESS / SETTINGS / CONFIRMATION MODAL -->
+  <div id="modalOverlay" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="modalTitle" class="text-lg font-black text-white">Game Settings &amp; Save</h3>
+        <button id="btnCloseModal" class="text-slate-400 hover:text-white font-bold text-lg px-2">✕</button>
+      </div>
+      <div id="modalBody" class="text-sm text-slate-300 space-y-3"></div>
+      <div id="modalActions" class="flex flex-wrap justify-end gap-2 pt-2"></div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION BANNER -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    /**
+     * ============================================================================
+     * SKYFORGE: INFINITE REALMS — CORE ENGINE & PROGRESSION DATA
+     * ============================================================================
+     */
+    (function () {
+      'use strict';
+
+      /* --------------------------------------------------------------------------
+         1. NUMBER FORMATTING (K, M, B, T, Qa, Qi, Sx, Sp, Oc, No, Dc...)
+         -------------------------------------------------------------------------- */
+      const SUFFIXES = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc', 'Ud', 'Dd', 'Td', 'Qad', 'Qid'];
+      function fmt(num) {
+        if (!isFinite(num)) return '∞';
+        if (num < 1000) return Math.floor(num).toLocaleString();
+        const tier = Math.floor(Math.log10(Math.abs(num)) / 3);
+        if (tier >= SUFFIXES.length) {
+          return num.toExponential(2).replace('+', '');
+        }
+        const scale = Math.pow(10, tier * 3);
+        const scaled = num / scale;
+        return scaled.toFixed(scaled < 10 ? 2 : scaled < 100 ? 1 : 0) + SUFFIXES[tier];
+      }
+
+      /* --------------------------------------------------------------------------
+         2. PROCEDURAL WEB AUDIO SYNTHESIZER
+         -------------------------------------------------------------------------- */
+      class ForgeAudio {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+        }
+        init() {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        }
+        playHit(isCrit = false) {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = isCrit ? 'triangle' : 'square';
+          const base = isCrit ? 520 : 145 + Math.random() * 45;
+          osc.frequency.setValueAtTime(base, now);
+          osc.frequency.exponentialRampToValueAtTime(isCrit ? 980 : 65, now + 0.08);
+          gain.gain.setValueAtTime(isCrit ? 0.16 : 0.07, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.09);
+        }
+        playBreak() {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          [260, 390, 520].forEach((freq, i) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + i * 0.03);
+            osc.frequency.exponentialRampToValueAtTime(freq * 1.4, now + i * 0.03 + 0.14);
+            gain.gain.setValueAtTime(0.11, now + i * 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.03 + 0.15);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + i * 0.03);
+            osc.stop(now + i * 0.03 + 0.15);
+          });
+        }
+        playUpgrade() {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          [440, 554, 659, 880].forEach((f, i) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(f, now + i * 0.045);
+            gain.gain.setValueAtTime(0.1, now + i * 0.045);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.045 + 0.16);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + i * 0.045);
+            osc.stop(now + i * 0.045 + 0.16);
+          });
+        }
+      }
+      const sfx = new ForgeAudio();
+
+      /* --------------------------------------------------------------------------
+         3. STATIC GAME DEFINITIONS (REALMS, PICKAXES, ENCHANTS, MINERS, RELICS)
+         -------------------------------------------------------------------------- */
+      const REALMS = [
+        {
+          id: 0, name: '1. VERDANT QUARRY', unlockGold: 0, hpMult: 1, lootMult: 1,
+          primary: '#34d399', glow: 'rgba(52, 211, 153, 0.35)',
+          top: '#4ade80', front: '#166534', side: '#14532d', core: '#fef08a',
+          blocks: ['Mossy Copper Node', 'Verdant Stone', 'Sunlit Quartz Block', 'Ancient Root Geode'],
+          gemWeights: { emerald: 0.28, ruby: 0.04, sapphire: 0.0, void: 0.0 }
+        },
+        {
+          id: 1, name: '2. CRYSTAL CAVERNS', unlockGold: 2500, hpMult: 18, lootMult: 6.5,
+          primary: '#38bdf8', glow: 'rgba(56, 189, 248, 0.38)',
+          top: '#7dd3fc', front: '#0369a1', side: '#0c4a6e', core: '#e0f2fe',
+          blocks: ['Prismite Cluster', 'Glimmering Cobalt', 'Echo Crystal Cube', 'Deep Azure Heart'],
+          gemWeights: { emerald: 0.35, ruby: 0.15, sapphire: 0.06, void: 0.0 }
+        },
+        {
+          id: 2, name: '3. MAGMA FOUNDRY', unlockGold: 75000, hpMult: 380, lootMult: 48,
+          primary: '#fb923c', glow: 'rgba(251, 146, 60, 0.4)',
+          top: '#fdba74', front: '#c2410c', side: '#7c2d12', core: '#fef08a',
+          blocks: ['Scorched Basalt', 'Molten Pyrite Cube', 'Cinder Core', 'Magma Titan Anvil'],
+          gemWeights: { emerald: 0.4, ruby: 0.32, sapphire: 0.14, void: 0.01 }
+        },
+        {
+          id: 3, name: '4. OBSIDIAN ABYSS', unlockGold: 2500000, hpMult: 9500, lootMult: 420,
+          primary: '#c084fc', glow: 'rgba(192, 132, 252, 0.4)',
+          top: '#d8b4fe', front: '#581c87', side: '#3b0764', core: '#f0abfc',
+          blocks: ['Runic Obsidian', 'Shadow Slate', 'Nether Amethyst', 'Abyssal Monolith'],
+          gemWeights: { emerald: 0.45, ruby: 0.38, sapphire: 0.26, void: 0.05 }
+        },
+        {
+          id: 4, name: '5. AETHER SKYLANDS', unlockGold: 90000000, hpMult: 260000, lootMult: 4100,
+          primary: '#fde047', glow: 'rgba(253, 224, 71, 0.42)',
+          top: '#fef08a', front: '#0284c7', side: '#1e3a8a', core: '#ffffff',
+          blocks: ['Cloudstone Brick', 'Zephyr Gold Cube', 'Sunspire Marble', 'Skyforge Relic Cube'],
+          gemWeights: { emerald: 0.5, ruby: 0.45, sapphire: 0.36, void: 0.12 }
+        },
+        {
+          id: 5, name: '6. VOID NEXUS', unlockGold: 4e9, hpMult: 8.5e6, lootMult: 45000,
+          primary: '#f43f5e', glow: 'rgba(244, 63, 94, 0.42)',
+          top: '#fda4af', front: '#881337', side: '#1e1b4b', core: '#38bdf8',
+          blocks: ['Null Matter Cube', 'Rift Shard Matrix', 'Chrono-Warp Block', 'Singularity Node'],
+          gemWeights: { emerald: 0.6, ruby: 0.55, sapphire: 0.48, void: 0.24 }
+        },
+        {
+          id: 6, name: '7. QUANTUM CORE', unlockGold: 2.5e11, hpMult: 3.2e8, lootMult: 550000,
+          primary: '#2dd4bf', glow: 'rgba(45, 212, 191, 0.45)',
+          top: '#99f6e4', front: '#0f766e', side: '#111827', core: '#facc15',
+          blocks: ['Hyper-Lattice Cube', 'Tachyon Alloy', 'Zero-Point Prism', 'Quantum Tesseract'],
+          gemWeights: { emerald: 0.75, ruby: 0.68, sapphire: 0.6, void: 0.38 }
+        },
+        {
+          id: 7, name: '8. CELESTIAL FORGE', unlockGold: 2e13, hpMult: 1.5e10, lootMult: 7.5e6,
+          primary: '#facc15', glow: 'rgba(250, 204, 21, 0.5)',
+          top: '#ffffff', front: '#d97706', side: '#4c1d95', core: '#38bdf8',
+          blocks: ['Starlight Adamant', 'Nova Heartstone', 'Eternity Voxel', 'Omniversal Crown'],
+          gemWeights: { emerald: 0.9, ruby: 0.85, sapphire: 0.78, void: 0.55 }
+        }
+      ];
+
+      const PICKAXE_TIERS = [
+        { name: 'Rustic Timber Pick', icon: '🪵', power: 1, cost: 0 },
+        { name: 'Forged Copper Pickaxe', icon: '⛏️', power: 5, cost: 180 },
+        { name: 'Tempered Iron Breaker', icon: '⚒️', power: 28, cost: 2200 },
+        { name: 'Emerald-Inlaid Pick', icon: '💚', power: 160, cost: 28000 },
+        { name: 'Molten Pyrite Cleaver', icon: '🔥', power: 950, cost: 360000 },
+        { name: 'Crystal Prism Pickaxe', icon: '💎', power: 6200, cost: 4.8e6 },
+        { name: 'Obsidian Voidbreaker', icon: '🔮', power: 42000, cost: 6.5e7 },
+        { name: 'Aether Storm Pickaxe', icon: '⚡', power: 310000, cost: 9e8 },
+        { name: 'Solar Flare Excavator', icon: '☀️', power: 2.4e6, cost: 1.3e10 },
+        { name: 'Quantum Phase Pick', icon: '💠', power: 2.0e7, cost: 1.9e11 },
+        { name: 'Starforged Astral Pick', icon: '🌟', power: 1.8e8, cost: 2.8e12 },
+        { name: 'Omniversal Worldsplitter', icon: '👑', power: 1.8e9, cost: 4.5e13 }
+      ];
+
+      const ENCHANTS = [
+        { id: 'fortune', name: 'Fortune', icon: '🍀', desc: '+15% Gold & Gem drop value per level', baseCost: 120, costMult: 1.65, max: 50 },
+        { id: 'haste', name: 'Haste', icon: '⚡', desc: '+12% Auto-Miner & Overclock speed per level', baseCost: 160, costMult: 1.7, max: 50 },
+        { id: 'crit', name: 'Critical Edge', icon: '🎯', desc: '+1.5% Crit Chance & +25% Crit Damage per level', baseCost: 200, costMult: 1.72, max: 40 },
+        { id: 'veinminer', name: 'Veinminer', icon: '💥', desc: '+1% chance on hit to deal 10x Shatter Burst', baseCost: 350, costMult: 1.85, max: 25 }
+      ];
+
+      const MINERS = [
+        { id: 'apprentice', name: 'Clockwork Miner Bot', icon: '🤖', baseDps: 2, baseCost: 25, costMult: 1.15 },
+        { id: 'drill', name: 'Steam-Core Auger Drill', icon: '🔩', baseDps: 18, baseCost: 260, costMult: 1.15 },
+        { id: 'golem', name: 'Runic Stone Golem', icon: '🗿', baseDps: 145, baseCost: 2800, costMult: 1.15 },
+        { id: 'harvester', name: 'Crystal Beam Harvester', icon: '📡', baseDps: 1250, baseCost: 31000, costMult: 1.15 },
+        { id: 'smelter', name: 'Magma Foundry Extractor', icon: '🌋', baseDps: 11500, baseCost: 360000, costMult: 1.15 },
+        { id: 'nanoswarm', name: 'Voxel Nano-Swarm', icon: '🐝', baseDps: 110000, baseCost: 4.4e6, costMult: 1.15 },
+        { id: 'rift', name: 'Obsidian Rift Siphon', icon: '🌀', baseDps: 1.1e6, baseCost: 5.5e7, costMult: 1.15 },
+        { id: 'orbital', name: 'Aether Orbital Laser', icon: '🛰️', baseDps: 1.2e7, baseCost: 7.2e8, costMult: 1.15 },
+        { id: 'quantum', name: 'Quantum Matter Collider', icon: '⚛️', baseDps: 1.4e8, baseCost: 9.8e9, costMult: 1.15 },
+        { id: 'dyson', name: 'Celestial Dyson Forge', icon: '☀️', baseDps: 1.8e9, baseCost: 1.4e11, costMult: 1.15 }
+      ];
+
+      const RELICS = [
+        {
+          id: 'meteorRelic', name: 'Tome of Meteor Strike', icon: '☄️',
+          desc: 'Unlocks METEOR STRIKE active skill (deals 45x Click Power + guaranteed crit).',
+          cost: { emerald: 8, ruby: 0, sapphire: 0, void: 0 }
+        },
+        {
+          id: 'overclockRelic', name: 'Chrono-Gear Capacitor', icon: '⚡',
+          desc: 'Unlocks OVERCLOCK SURGE skill (3x Auto-Miner DPS for 15s) & +20% permanent DPS.',
+          cost: { emerald: 18, ruby: 6, sapphire: 0, void: 0 }
+        },
+        {
+          id: 'goldenRelic', name: 'Midas Voxel Crown', icon: '👑',
+          desc: 'Unlocks GOLD VEIN skill (3x Gold drops for 15s) & +35% permanent Gold.',
+          cost: { emerald: 30, ruby: 15, sapphire: 5, void: 0 }
+        },
+        {
+          id: 'weakspotLens', name: 'Eagle-Eye Prism Lens', icon: '🔍',
+          desc: 'Weak-Spot targets spawn 2x more often and deal +100% extra Crit Shatter damage.',
+          cost: { emerald: 25, ruby: 12, sapphire: 4, void: 0 }
+        },
+        {
+          id: 'gemMagnet', name: 'Arcane Gem Resonator', icon: '🧲',
+          desc: '+50% Gem drop chance and +1 extra Gem whenever any gem drops.',
+          cost: { emerald: 45, ruby: 25, sapphire: 12, void: 2 }
+        },
+        {
+          id: 'voidHeart', name: 'Heart of the Void', icon: '💜',
+          desc: 'Multiplies ALL Click Damage & Auto-Miner DPS by 2.5x permanently.',
+          cost: { emerald: 80, ruby: 50, sapphire: 30, void: 8 }
+        }
+      ];
+
+      const STARLIGHT_NODES = [
+        { id: 'starClick', name: 'Astral Impact', icon: '☄️', desc: '+50% Click Damage per rank', baseCost: 2, mult: 2, max: 20 },
+        { id: 'starIdle', name: 'Eternal Automation', icon: '⚙️', desc: '+50% Auto-Miner DPS & Offline Earnings per rank', baseCost: 2, mult: 2, max: 20 },
+        { id: 'starGreed', name: 'Celestial Fortune', icon: '💰', desc: '+40% Gold & +25% Gem drops per rank', baseCost: 3, mult: 2.2, max: 15 },
+        { id: 'starStart', name: 'Inherited Forge', icon: '⛏️', desc: 'Start every Rebirth with +1 Pickaxe Tier & bonus Gold', baseCost: 5, mult: 2.8, max: 8 }
+      ];
+
+      const QUEST_DEFS = [
+        { id: 'q_clicks_50', title: 'Apprentice Tapper', desc: 'Strike blocks 50 times', type: 'clicks', target: 50, reward: { gold: 150, emerald: 2 } },
+        { id: 'q_blocks_25', title: 'Quarry Breaker', desc: 'Shatter 25 blocks', type: 'blocksBroken', target: 25, reward: { gold: 500, emerald: 4 } },
+        { id: 'q_pick_2', title: 'Copper Upgrade', desc: 'Craft Tier 2 Copper Pickaxe', type: 'pickTier', target: 2, reward: { gold: 1200, emerald: 6 } },
+        { id: 'q_miners_10', title: 'Assembly Line', desc: 'Own 10 total Auto-Miners', type: 'totalMiners', target: 10, reward: { gold: 3000, emerald: 8 } },
+        { id: 'q_realm_2', title: 'Into the Crystals', desc: 'Unlock Realm 2: Crystal Caverns', type: 'maxRealm', target: 1, reward: { gold: 12000, ruby: 4 } },
+        { id: 'q_crits_30', title: 'Precision Striker', desc: 'Land 30 Critical Hits', type: 'crits', target: 30, reward: { gold: 25000, ruby: 6 } },
+        { id: 'q_blocks_250', title: 'Vein Shatterer', desc: 'Shatter 250 blocks', type: 'blocksBroken', target: 250, reward: { gold: 100000, sapphire: 3 } },
+        { id: 'q_miners_75', title: 'Industrial Complex', desc: 'Own 75 total Auto-Miners', type: 'totalMiners', target: 75, reward: { gold: 450000, sapphire: 5 } },
+        { id: 'q_pick_5', title: 'Molten Forging', desc: 'Craft Tier 5 Molten Pyrite Cleaver', type: 'pickTier', target: 5, reward: { gold: 1.5e6, ruby: 15 } },
+        { id: 'q_realm_4', title: 'Abyssal Diver', desc: 'Unlock Realm 4: Obsidian Abyss', type: 'maxRealm', target: 3, reward: { gold: 1.2e7, void: 2 } },
+        { id: 'q_relic_3', title: 'Relic Collector', desc: 'Craft 3 Ancient Relics', type: 'relicCount', target: 3, reward: { gold: 5e7, void: 4 } },
+        { id: 'q_blocks_1500', title: 'Master Excavator', desc: 'Shatter 1,500 blocks', type: 'blocksBroken', target: 1500, reward: { gold: 3e8, astral: 3 } },
+        { id: 'q_prestige_1', title: 'Born of Starlight', desc: 'Complete your first World Rebirth', type: 'ascensions', target: 1, reward: { emerald: 50, ruby: 30, sapphire: 15, astral: 5 } },
+        { id: 'q_realm_7', title: 'Quantum Pioneer', desc: 'Unlock Realm 7: Quantum Core', type: 'maxRealm', target: 6, reward: { void: 25, astral: 15 } },
+        { id: 'q_pick_12', title: 'Omniversal Smith', desc: 'Craft Tier 12 Omniversal Worldsplitter', type: 'pickTier', target: 12, reward: { void: 100, astral: 50 } }
+      ];
+
+      /* --------------------------------------------------------------------------
+         4. PERSISTENT SAVE STATE
+         -------------------------------------------------------------------------- */
+      const SAVE_KEY = 'skyforge_infinite_realms_save_v1';
+
+      function createDefaultState() {
+        const minerObj = {};
+        MINERS.forEach(m => { minerObj[m.id] = 0; });
+        return {
+          gold: 0,
+          lifetimeGold: 0,
+          totalRunGold: 0,
+          gems: { emerald: 0, ruby: 0, sapphire: 0, void: 0 },
+          astralShards: 0,
+          ascensions: 0,
+          currentRealm: 0,
+          maxRealmUnlocked: 0,
+          realmDepth: [1, 1, 1, 1, 1, 1, 1, 1],
+          blockHp: 10,
+          blockMaxHp: 10,
+          blockName: 'Mossy Copper Node',
+          pickTier: 0,
+          pickLevel: 1,
+          enchants: { fortune: 0, haste: 0, crit: 0, veinminer: 0 },
+          miners: minerObj,
+          relics: {},
+          starlight: { starClick: 0, starIdle: 0, starGreed: 0, starStart: 0 },
+          claimedQuests: {},
+          stats: {
+            clicks: 0,
+            blocksBroken: 0,
+            crits: 0
+          },
+          lastSaveTime: Date.now()
+        };
+      }
+
+      let state = createDefaultState();
+
+      // Ephemeral runtime combat & buff state
+      let buyMultiplier = 1;
+      let comboPoints = 0; // 0 to 100
+      let weakSpotActive = false;
+      let weakSpotTimer = 4;
+      let skillCooldowns = { meteor: 0, overclock: 0, golden: 0 };
+      let activeBuffs = { overclock: 0, golden: 0 };
+
+      /* --------------------------------------------------------------------------
+         5. STAT CALCULATORS & MULTIPLIERS
+         -------------------------------------------------------------------------- */
+      function getAstralMultiplier() {
+        return 1 + state.astralShards * 0.10;
+      }
+
+      function getGoldMultiplier() {
+        const fortuneMult = 1 + state.enchants.fortune * 0.15;
+        const relicMult = state.relics.goldenRelic ? 1.35 : 1;
+        const starMult = 1 + state.starlight.starGreed * 0.40;
+        const buffMult = activeBuffs.golden > 0 ? 3.0 : 1.0;
+        const realmLoot = REALMS[state.currentRealm].lootMult;
+        return realmLoot * fortuneMult * relicMult * starMult * getAstralMultiplier() * buffMult;
+      }
+
+      function getComboMultiplier() {
+        return 1 + (comboPoints / 100) * 9.0; // Up to 10.0x at full frenzy!
+      }
+
+      function getClickDamage() {
+        const tierBase = PICKAXE_TIERS[state.pickTier].power;
+        const sharpenMult = Math.pow(1.25, state.pickLevel - 1);
+        const starClickMult = 1 + state.starlight.starClick * 0.50;
+        const voidHeartMult = state.relics.voidHeart ? 2.5 : 1.0;
+        const dpsSynergy = getAutoDps() * 0.04; // 4% of DPS feeds into click damage so clicking always scales!
+        return Math.max(1, (tierBase * sharpenMult + dpsSynergy) * starClickMult * voidHeartMult * getAstralMultiplier() * getComboMultiplier());
+      }
+
+      function getMinerSingleDps(minerDef) {
+        const count = state.miners[minerDef.id] || 0;
+        if (count <= 0) return 0;
+        const milestones = Math.floor(count / 25);
+        const milestoneMult = Math.pow(2, milestones);
+        return minerDef.baseDps * count * milestoneMult;
+      }
+
+      function getAutoDps() {
+        let raw = 0;
+        for (const m of MINERS) {
+          raw += getMinerSingleDps(m);
+        }
+        const hasteMult = 1 + state.enchants.haste * 0.12;
+        const overclockRelicMult = state.relics.overclockRelic ? 1.20 : 1.0;
+        const voidHeartMult = state.relics.voidHeart ? 2.5 : 1.0;
+        const starIdleMult = 1 + state.starlight.starIdle * 0.50;
+        const activeOverclockMult = activeBuffs.overclock > 0 ? 3.0 : 1.0;
+        return raw * hasteMult * overclockRelicMult * voidHeartMult * starIdleMult * getAstralMultiplier() * activeOverclockMult;
+      }
+
+      function getCritChance() {
+        return Math.min(0.85, 0.05 + state.enchants.crit * 0.015);
+      }
+
+      function getCritDamageMult() {
+        return 3.0 + state.enchants.crit * 0.25;
+      }
+
+      function getSharpenCost() {
+        const tierBase = Math.max(15, PICKAXE_TIERS[state.pickTier].cost * 0.18 || 15);
+        return Math.floor(tierBase * Math.pow(1.38, state.pickLevel - 1));
+      }
+
+      function getBulkMinerCost(minerDef, qty) {
+        const owned = state.miners[minerDef.id] || 0;
+        let total = 0;
+        for (let i = 0; i < qty; i++) {
+          total += Math.floor(minerDef.baseCost * Math.pow(minerDef.costMult, owned + i));
+        }
+        return total;
+      }
+
+      function getPendingAstralShards() {
+        // Formula based on total gold earned this rebirth run
+        if (state.totalRunGold < 50000) return 0;
+        return Math.floor(Math.pow(state.totalRunGold / 50000, 0.45));
+      }
+
+      /* --------------------------------------------------------------------------
+         6. BLOCK GENERATION, DAMAGE, BREAKING & LOOT
+         -------------------------------------------------------------------------- */
+      function spawnBlockForRealm(realmIdx, resetDepth = false) {
+        const r = REALMS[realmIdx];
+        if (resetDepth) state.realmDepth[realmIdx] = 1;
+        const depth = state.realmDepth[realmIdx];
+        const isBoss = depth % 10 === 0;
+        const baseHp = 10 * r.hpMult * Math.pow(1.14, depth - 1);
+        state.blockMaxHp = Math.floor(isBoss ? baseHp * 4.5 : baseHp);
+        state.blockHp = state.blockMaxHp;
+        const namePool = r.blocks;
+        state.blockName = (isBoss ? '👑 TITAN ' : '') + namePool[(depth - 1) % namePool.length];
+        applyRealmTheme(realmIdx);
+      }
+
+      function applyRealmTheme(realmIdx) {
+        const r = REALMS[realmIdx];
+        const root = document.documentElement.style;
+        root.setProperty('--realm-primary', r.primary);
+        root.setProperty('--realm-glow', r.glow);
+        root.setProperty('--block-top', r.top);
+        root.setProperty('--block-front', r.front);
+        root.setProperty('--block-side', r.side);
+        root.setProperty('--block-core', r.core);
+      }
+
+      function dealDamageToBlock(amount, opts = {}) {
+        const { isClick = false, isWeakSpot = false, x = null, y = null } = opts;
+
+        let finalDmg = amount;
+        let isCrit = isWeakSpot;
+
+        if (isClick && !isWeakSpot && Math.random() < getCritChance()) {
+          isCrit = true;
+        }
+
+        if (isWeakSpot) {
+          const lensBonus = state.relics.weakspotLens ? 2.0 : 1.0;
+          finalDmg *= getCritDamageMult() * 2.2 * lensBonus;
+        } else if (isCrit) {
+          finalDmg *= getCritDamageMult();
+        }
+
+        // Veinminer proc on click
+        let isVeinBurst = false;
+        if (isClick && state.enchants.veinminer > 0 && Math.random() < state.enchants.veinminer * 0.01) {
+          finalDmg *= 10;
+          isVeinBurst = true;
+        }
+
+        state.blockHp -= finalDmg;
+
+        if (isClick) {
+          state.stats.clicks++;
+          if (isCrit) state.stats.crits++;
+          sfx.playHit(isCrit || isVeinBurst);
+
+          // Visual hit animation & floating text
+          const wrapper = document.getElementById('blockWrapper');
+          wrapper.classList.remove('voxel-hit');
+          void wrapper.offsetWidth;
+          wrapper.classList.add('voxel-hit');
+
+          const popX = x !== null ? x : 110 + (Math.random() - 0.5) * 60;
+          const popY = y !== null ? y : 95 + (Math.random() - 0.5) * 40;
+          const label = (isWeakSpot ? '⚡SHATTER! ' : isVeinBurst ? '💥VEIN! ' : isCrit ? 'CRIT! ' : '') + '-' + fmt(finalDmg);
+          const color = isWeakSpot ? '#fde047' : isVeinBurst ? '#f43f5e' : isCrit ? '#38bdf8' : '#ffffff';
+          spawnFloatingText(popX, popY, label, color, isCrit || isWeakSpot);
+
+          if (isWeakSpot || isVeinBurst) {
+            triggerArenaShake();
+            spawnShatterParticles(14, '#fde047');
+          } else {
+            spawnShatterParticles(4, REALMS[state.currentRealm].core);
+          }
+        }
+
+        // Check if block shattered
+        if (state.blockHp <= 0) {
+          onBlockShattered();
+        }
+      }
+
+      function onBlockShattered() {
+        sfx.playBreak();
+        state.stats.blocksBroken++;
+
+        const realm = REALMS[state.currentRealm];
+        const depth = state.realmDepth[state.currentRealm];
+        const isBoss = depth % 10 === 0;
+
+        // Calculate Gold Reward
+        const depthScale = Math.pow(1.11, depth - 1);
+        const bossMult = isBoss ? 6.0 : 1.0;
+        const goldGain = Math.max(2, Math.floor(4 * depthScale * bossMult * getGoldMultiplier()));
+
+        state.gold += goldGain;
+        state.lifetimeGold += goldGain;
+        state.totalRunGold += goldGain;
+
+        spawnFloatingText(115, 55, '+' + fmt(goldGain) + ' Gold', '#fbbf24', true);
+        spawnShatterParticles(18, realm.top);
+
+        // Roll Rare Gem Drops
+        const gemDropBoost = (state.relics.gemMagnet ? 1.5 : 1.0) * (1 + state.starlight.starGreed * 0.25) * (isBoss ? 2.5 : 1.0);
+        const bonusQty = state.relics.gemMagnet ? 1 : 0;
+        const weights = realm.gemWeights;
+
+        const gemTypes = [
+          { key: 'emerald', label: '+Emerald', color: '#34d399' },
+          { key: 'ruby', label: '+Ruby', color: '#fb7185' },
+          { key: 'sapphire', label: '+Sapphire', color: '#38bdf8' },
+          { key: 'void', label: '+Void Shard', color: '#c084fc' }
+        ];
+
+        let offsetIdx = 0;
+        gemTypes.forEach(g => {
+          const chance = (weights[g.key] || 0) * gemDropBoost;
+          if (chance > 0 && Math.random() < chance) {
+            const qty = (isBoss ? 2 : 1) + bonusQty;
+            state.gems[g.key] += qty;
+            offsetIdx++;
+            spawnFloatingText(115 + offsetIdx * 18, 82 + offsetIdx * 18, `+${qty} ${g.key.toUpperCase()}`, g.color, true);
+          }
+        });
+
+        // Advance Depth & Check Next Realm Unlock
+        state.realmDepth[state.currentRealm]++;
+        checkRealmUnlocks();
+        spawnBlockForRealm(state.currentRealm, false);
+      }
+
+      function checkRealmUnlocks() {
+        for (let i = state.maxRealmUnlocked + 1; i < REALMS.length; i++) {
+          if (state.lifetimeGold >= REALMS[i].unlockGold) {
+            state.maxRealmUnlocked = i;
+            showToast(`🌍 New Realm Unlocked: ${REALMS[i].name}!`, 'emerald');
+          }
+        }
+      }
+
+      /* --------------------------------------------------------------------------
+         7. VISUAL JUICE (FLOATING NUMBERS, PARTICLES, WEAK-SPOTS)
+         -------------------------------------------------------------------------- */
+      function spawnFloatingText(x, y, text, color = '#ffffff', large = false) {
+        const wrapper = document.getElementById('blockWrapper');
+        if (!wrapper) return;
+        const el = document.createElement('div');
+        el.className = 'float-popup';
+        el.style.left = x + 'px';
+        el.style.top = y + 'px';
+        el.style.color = color;
+        el.style.fontSize = large ? '16px' : '13px';
+        el.textContent = text;
+        wrapper.appendChild(el);
+        setTimeout(() => el.remove(), 860);
+      }
+
+      function spawnShatterParticles(count, color) {
+        const wrapper = document.getElementById('blockWrapper');
+        if (!wrapper) return;
+        for (let i = 0; i < count; i++) {
+          const p = document.createElement('div');
+          p.className = 'shard-particle';
+          const size = Math.floor(Math.random() * 7) + 5;
+          p.style.width = size + 'px';
+          p.style.height = size + 'px';
+          p.style.backgroundColor = color;
+          p.style.boxShadow = `0 0 8px ${color}`;
+          p.style.left = '50%';
+          p.style.top = '50%';
+          wrapper.appendChild(p);
+
+          const angle = Math.random() * Math.PI * 2;
+          const dist = 55 + Math.random() * 95;
+          const tx = Math.cos(angle) * dist;
+          const ty = Math.sin(angle) * dist + 25;
+          const rot = (Math.random() - 0.5) * 360;
+
+          requestAnimationFrame(() => {
+            p.style.transform = `translate(${tx}px, ${ty}px) rotate(${rot}deg) scale(0.2)`;
+            p.style.opacity = '0';
+          });
+          setTimeout(() => p.remove(), 660);
+        }
+      }
+
+      function triggerArenaShake() {
+        const arena = document.getElementById('miningArena');
+        arena.classList.remove('arena-shake');
+        void arena.offsetWidth;
+        arena.classList.add('arena-shake');
+      }
+
+      function spawnWeakSpot() {
+        const ws = document.getElementById('weakSpot');
+        const leftPct = 20 + Math.random() * 60;
+        const topPct = 20 + Math.random() * 60;
+        ws.style.left = leftPct + '%';
+        ws.style.top = topPct + '%';
+        ws.classList.remove('hidden');
+        weakSpotActive = true;
+        weakSpotTimer = 4.2;
+      }
+
+      function hideWeakSpot() {
+        document.getElementById('weakSpot').classList.add('hidden');
+        weakSpotActive = false;
+      }
+
+      function showToast(msg, tone = 'emerald') {
+        const container = document.getElementById('toastContainer');
+        const toast = document.createElement('div');
+        const borderClass = tone === 'amber' ? 'border-amber-400/50 text-amber-200' : tone === 'indigo' ? 'border-indigo-400/50 text-indigo-200' : 'border-emerald-400/50 text-emerald-200';
+        toast.className = `bg-slate-900/95 border ${borderClass} px-4 py-2.5 rounded-xl shadow-xl text-xs font-extrabold tracking-wide transition-all duration-300`;
+        toast.textContent = msg;
+        container.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(8px)';
+          setTimeout(() => toast.remove(), 300);
+        }, 3200);
+      }
+
+      /* --------------------------------------------------------------------------
+         8. UI RENDERING FUNCTIONS
+         -------------------------------------------------------------------------- */
+      function renderDynamicLists() {
+        renderEnchants();
+        renderMiners();
+        renderRelics();
+        renderStarlight();
+        renderQuests();
+      }
+
+      function renderEnchants() {
+        const container = document.getElementById('enchantList');
+        container.innerHTML = '';
+        ENCHANTS.forEach(enc => {
+          const lvl = state.enchants[enc.id] || 0;
+          const isMax = lvl >= enc.max;
+          const cost = Math.floor(enc.baseCost * Math.pow(enc.costMult, lvl));
+          const canAfford = !isMax && state.gold >= cost;
+
+          const card = document.createElement('div');
+          card.className = 'bg-slate-950/75 border border-slate-800 rounded-xl p-3 flex flex-col justify-between gap-2';
+          card.innerHTML = `
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="font-extrabold text-sm text-purple-200">${enc.icon} ${enc.name}</span>
+                <span class="font-mono-num text-xs font-bold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300">Lv ${lvl}/${enc.max}</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-1">${enc.desc}</p>
+            </div>
+            <button data-enc="${enc.id}" class="enc-buy-btn voxel-btn w-full py-2 px-3 rounded-lg text-xs font-black ${isMax ? 'bg-slate-800 text-slate-500' : canAfford ? 'bg-purple-600 hover:bg-purple-500 text-white' : 'bg-slate-800 text-slate-400'}" ${!canAfford ? 'disabled' : ''}>
+              ${isMax ? 'MAXED OUT' : `Enchant (${fmt(cost)} Gold)`}
+            </button>
+          `;
+          container.appendChild(card);
+        });
+      }
+
+      function renderMiners() {
+        const container = document.getElementById('minerList');
+        container.innerHTML = '';
+        MINERS.forEach(m => {
+          const owned = state.miners[m.id] || 0;
+          const cost = getBulkMinerCost(m, buyMultiplier);
+          const canAfford = state.gold >= cost;
+          const singleDps = getMinerSingleDps(m);
+          const nextMilestone = (Math.floor(owned / 25) + 1) * 25;
+
+          const row = document.createElement('div');
+          row.className = 'bg-slate-950/75 border border-slate-800 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+          row.innerHTML = `
+            <div class="flex items-center gap-3">
+              <div class="w-11 h-11 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center text-xl shrink-0">
+                ${m.icon}
+              </div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="font-extrabold text-sm text-white">${m.name}</span>
+                  <span class="font-mono-num text-xs font-bold px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300">Owned: ${owned}</span>
+                </div>
+                <div class="text-xs text-slate-400 mt-0.5">
+                  Output: <span class="font-mono-num text-cyan-300 font-bold">${fmt(singleDps)}</span> DPS &bull;
+                  Next 2x at Lv <span class="font-mono-num text-amber-300">${nextMilestone}</span>
+                </div>
+              </div>
+            </div>
+            <button data-miner="${m.id}" class="miner-buy-btn voxel-btn sm:min-w-[145px] py-2.5 px-3.5 rounded-xl text-xs font-black ${canAfford ? 'bg-cyan-500 hover:bg-cyan-400 text-slate-950' : 'bg-slate-800 text-slate-400'}" ${!canAfford ? 'disabled' : ''}>
+              Hire +${buyMultiplier}<br/>
+              <span class="font-mono-num">${fmt(cost)} Gold</span>
+            </button>
+          `;
+          container.appendChild(row);
+        });
+      }
+
+      function renderRelics() {
+        const container = document.getElementById('relicList');
+        container.innerHTML = '';
+        RELICS.forEach(rel => {
+          const crafted = !!state.relics[rel.id];
+          const c = rel.cost;
+          const canAfford = !crafted &&
+            state.gems.emerald >= c.emerald &&
+            state.gems.ruby >= c.ruby &&
+            state.gems.sapphire >= c.sapphire &&
+            state.gems.void >= c.void;
+
+          const costParts = [];
+          if (c.emerald) costParts.push(`<span class="text-emerald-300">${c.emerald} Emerald</span>`);
+          if (c.ruby) costParts.push(`<span class="text-rose-300">${c.ruby} Ruby</span>`);
+          if (c.sapphire) costParts.push(`<span class="text-sky-300">${c.sapphire} Sapphire</span>`);
+          if (c.void) costParts.push(`<span class="text-purple-300">${c.void} Void</span>`);
+
+          const card = document.createElement('div');
+          card.className = `rounded-xl p-3.5 border flex flex-col justify-between gap-2.5 ${crafted ? 'bg-purple-950/35 border-purple-400/50' : 'bg-slate-950/75 border-slate-800'}`;
+          card.innerHTML = `
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="font-extrabold text-sm text-white">${rel.icon} ${rel.name}</span>
+                ${crafted ? '<span class="text-[10px] font-black px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">FORGED</span>' : ''}
+              </div>
+              <p class="text-xs text-slate-400 mt-1">${rel.desc}</p>
+            </div>
+            <div>
+              ${!crafted ? `<div class="text-[11px] font-mono-num font-bold mb-2 flex flex-wrap gap-2">${costParts.join(' • ')}</div>` : ''}
+              <button data-relic="${rel.id}" class="relic-buy-btn voxel-btn w-full py-2 px-3 rounded-lg text-xs font-black ${crafted ? 'bg-slate-800 text-emerald-300' : canAfford ? 'bg-purple-500 hover:bg-purple-400 text-slate-950' : 'bg-slate-800 text-slate-400'}" ${!canAfford ? 'disabled' : ''}>
+                ${crafted ? 'ARTIFACT ACTIVE' : 'FORGE RELIC'}
+              </button>
+            </div>
+          `;
+          container.appendChild(card);
+        });
+      }
+
+      function renderStarlight() {
+        const container = document.getElementById('starlightList');
+        container.innerHTML = '';
+        STARLIGHT_NODES.forEach(node => {
+          const lvl = state.starlight[node.id] || 0;
+          const isMax = lvl >= node.max;
+          const cost = Math.floor(node.baseCost * Math.pow(node.mult, lvl));
+          const canAfford = !isMax && state.astralShards >= cost;
+
+          const card = document.createElement('div');
+          card.className = 'bg-slate-950/75 border border-indigo-500/30 rounded-xl p-3 flex flex-col justify-between gap-2';
+          card.innerHTML = `
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="font-extrabold text-sm text-indigo-200">${node.icon} ${node.name}</span>
+                <span class="font-mono-num text-xs font-bold px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300">Rank ${lvl}/${node.max}</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-1">${node.desc}</p>
+            </div>
+            <button data-star="${node.id}" class="star-buy-btn voxel-btn w-full py-2 px-3 rounded-lg text-xs font-black ${isMax ? 'bg-slate-800 text-slate-500' : canAfford ? 'bg-indigo-500 hover:bg-indigo-400 text-slate-950' : 'bg-slate-800 text-slate-400'}" ${!canAfford ? 'disabled' : ''}>
+              ${isMax ? 'MAX RANK' : `Awaken (${fmt(cost)} Astral Shards)`}
+            </button>
+          `;
+          container.appendChild(card);
+        });
+      }
+
+      function getQuestCurrentValue(q) {
+        switch (q.type) {
+          case 'clicks': return state.stats.clicks;
+          case 'blocksBroken': return state.stats.blocksBroken;
+          case 'crits': return state.stats.crits;
+          case 'pickTier': return state.pickTier + 1;
+          case 'maxRealm': return state.maxRealmUnlocked;
+          case 'ascensions': return state.ascensions;
+          case 'relicCount': return Object.keys(state.relics).length;
+          case 'totalMiners': return Object.values(state.miners).reduce((a, b) => a + b, 0);
+          default: return 0;
+        }
+      }
+
+      function renderQuests() {
+        const container = document.getElementById('questList');
+        container.innerHTML = '';
+        let completedCount = 0;
+        let hasClaimable = false;
+
+        QUEST_DEFS.forEach(q => {
+          const claimed = !!state.claimedQuests[q.id];
+          if (claimed) completedCount++;
+          const cur = getQuestCurrentValue(q);
+          const ready = !claimed && cur >= q.target;
+          if (ready) hasClaimable = true;
+          const pct = Math.min(100, Math.floor((cur / q.target) * 100));
+
+          const rewardParts = [];
+          if (q.reward.gold) rewardParts.push(`${fmt(q.reward.gold)} Gold`);
+          if (q.reward.emerald) rewardParts.push(`${q.reward.emerald} Emerald`);
+          if (q.reward.ruby) rewardParts.push(`${q.reward.ruby} Ruby`);
+          if (q.reward.sapphire) rewardParts.push(`${q.reward.sapphire} Sapphire`);
+          if (q.reward.void) rewardParts.push(`${q.reward.void} Void`);
+          if (q.reward.astral) rewardParts.push(`${q.reward.astral} Astral`);
+
+          const row = document.createElement('div');
+          row.className = `rounded-xl p-3 border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${claimed ? 'bg-slate-950/40 border-slate-800/60 opacity-60' : ready ? 'bg-emerald-950/35 border-emerald-400/50' : 'bg-slate-950/75 border-slate-800'}`;
+          row.innerHTML = `
+            <div class="flex-1">
+              <div class="flex items-center justify-between">
+                <span class="font-extrabold text-sm text-white">${q.title}</span>
+                <span class="font-mono-num text-xs text-slate-400">${fmt(Math.min(cur, q.target))} / ${fmt(q.target)}</span>
+              </div>
+              <p class="text-xs text-slate-400">${q.desc}</p>
+              <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1.5">
+                <div class="h-full bg-emerald-400" style="width: ${pct}%"></div>
+              </div>
+              <div class="text-[11px] font-mono-num text-amber-300 font-bold mt-1">Reward: ${rewardParts.join(' + ')}</div>
+            </div>
+            <button data-quest="${q.id}" class="quest-claim-btn voxel-btn sm:min-w-[115px] py-2 px-3 rounded-xl text-xs font-black ${claimed ? 'bg-slate-800 text-slate-500' : ready ? 'bg-emerald-400 hover:bg-emerald-300 text-slate-950 animate-pulse' : 'bg-slate-800 text-slate-500'}" ${!ready ? 'disabled' : ''}>
+              ${claimed ? 'CLAIMED ✓' : ready ? 'CLAIM REWARD' : 'IN PROGRESS'}
+            </button>
+          `;
+          container.appendChild(row);
+        });
+
+        document.getElementById('questProgressCount').textContent = completedCount;
+        document.getElementById('questTotalCount').textContent = QUEST_DEFS.length;
+        const badge = document.getElementById('questBadge');
+        if (hasClaimable) badge.classList.remove('hidden');
+        else badge.classList.add('hidden');
+      }
+
+      /* --------------------------------------------------------------------------
+         9. FAST HUD & ARENA STATE REFRESH (RUNS EVERY FRAME)
+         -------------------------------------------------------------------------- */
+      function updateHudAndArena() {
+        document.getElementById('hudGold').textContent = fmt(state.gold);
+        document.getElementById('hudEmerald').textContent = fmt(state.gems.emerald);
+        document.getElementById('hudRuby').textContent = fmt(state.gems.ruby);
+        document.getElementById('hudSapphire').textContent = fmt(state.gems.sapphire);
+        document.getElementById('hudVoid').textContent = fmt(state.gems.void);
+        document.getElementById('hudAstral').textContent = fmt(state.astralShards);
+
+        document.getElementById('hudDps').textContent = fmt(getAutoDps());
+        document.getElementById('hudClickDmg').textContent = fmt(getClickDamage());
+
+        if (state.ascensions > 0 || state.astralShards > 0) {
+          document.getElementById('prestigeBadge').classList.remove('hidden');
+          document.getElementById('ascensionCountHud').textContent = state.ascensions;
+        }
+
+        // Realm Header
+        const r = REALMS[state.currentRealm];
+        const depth = state.realmDepth[state.currentRealm];
+        document.getElementById('realmName').textContent = r.name;
+        document.getElementById('realmName').style.color = r.primary;
+        document.getElementById('blockDepth').textContent = 'Layer ' + depth;
+        document.getElementById('realmMult').textContent = fmt(getGoldMultiplier()) + 'x';
+
+        const bossTag = document.getElementById('bossTag');
+        if (depth % 10 === 0) bossTag.classList.remove('hidden');
+        else bossTag.classList.add('hidden');
+
+        // Prev / Next Realm buttons
+        document.getElementById('btnPrevRealm').disabled = state.currentRealm <= 0;
+        const nextBtn = document.getElementById('btnNextRealm');
+        if (state.currentRealm < state.maxRealmUnlocked) {
+          nextBtn.disabled = false;
+          nextBtn.textContent = 'NEXT ▶';
+        } else if (state.currentRealm + 1 < REALMS.length) {
+          nextBtn.disabled = true;
+          nextBtn.textContent = `🔒 ${fmt(REALMS[state.currentRealm + 1].unlockGold)}`;
+        } else {
+          nextBtn.disabled = true;
+          nextBtn.textContent = 'MAX REALM';
+        }
+
+        // Combo Meter
+        document.getElementById('comboMultText').textContent = getComboMultiplier().toFixed(1) + 'x';
+        document.getElementById('comboBar').style.width = comboPoints + '%';
+        const arena = document.getElementById('miningArena');
+        if (comboPoints >= 50) arena.classList.add('frenzy-active');
+        else arena.classList.remove('frenzy-active');
+
+        // Block HP & Cracks
+        document.getElementById('blockTitle').textContent = state.blockName;
+        document.getElementById('blockHpText').textContent = fmt(Math.max(0, state.blockHp));
+        document.getElementById('blockMaxHpText').textContent = fmt(state.blockMaxHp);
+        const hpRatio = Math.max(0, Math.min(1, state.blockHp / state.blockMaxHp));
+        document.getElementById('blockHpBar').style.width = (hpRatio * 100) + '%';
+
+        const crackSvg = document.getElementById('crackSvg');
+        const c1 = document.getElementById('crackPath1');
+        const c2 = document.getElementById('crackPath2');
+        const c3 = document.getElementById('crackPath3');
+        if (hpRatio >= 0.85) {
+          crackSvg.style.opacity = '0';
+        } else {
+          crackSvg.style.opacity = '1';
+          c1.style.opacity = hpRatio < 0.85 ? '1' : '0';
+          c2.style.opacity = hpRatio < 0.55 ? '1' : '0';
+          c3.style.opacity = hpRatio < 0.28 ? '1' : '0';
+        }
+
+        // Pickaxe Hero Card
+        const pick = PICKAXE_TIERS[state.pickTier];
+        document.getElementById('currentPickIcon').textContent = pick.icon;
+        document.getElementById('pickTierNum').textContent = state.pickTier + 1;
+        document.getElementById('pickName').textContent = pick.name;
+        document.getElementById('pickPowerText').textContent = fmt(pick.power * Math.pow(1.25, state.pickLevel - 1));
+        document.getElementById('pickLevelText').textContent = state.pickLevel;
+
+        const sharpenCost = getSharpenCost();
+        document.getElementById('pickSharpenCost').textContent = fmt(sharpenCost) + ' Gold';
+        document.getElementById('btnUpgradePickLevel').disabled = state.gold < sharpenCost;
+
+        const nextPickCard = document.getElementById('nextPickCard');
+        if (state.pickTier + 1 < PICKAXE_TIERS.length) {
+          nextPickCard.classList.remove('hidden');
+          const np = PICKAXE_TIERS[state.pickTier + 1];
+          document.getElementById('nextPickName').textContent = `${np.icon} ${np.name}`;
+          document.getElementById('nextPickStats').textContent = `Base Power: ${fmt(np.power)} (${(np.power / pick.power).toFixed(1)}x jump)`;
+          document.getElementById('nextPickTier').textContent = state.pickTier + 2;
+          document.getElementById('nextPickCost').textContent = fmt(np.cost) + ' Gold';
+          document.getElementById('btnCraftNextPick').disabled = state.gold < np.cost;
+        } else {
+          nextPickCard.classList.add('hidden');
+        }
+
+        // Prestige Tab Readouts
+        const pending = getPendingAstralShards();
+        document.getElementById('pendingAstral').textContent = fmt(pending);
+        document.getElementById('btnPrestige').disabled = pending <= 0;
+        document.getElementById('astralBonusText').textContent = '+' + fmt(state.astralShards * 10) + '%';
+        document.getElementById('lifetimeGoldText').textContent = fmt(state.lifetimeGold);
+
+        // Active Skills Buttons
+        updateSkillButton('skillMeteor', 'skillMeteorSub', !!state.relics.meteorRelic, skillCooldowns.meteor, 0, 'Ready!');
+        updateSkillButton('skillOverclock', 'skillOverclockSub', !!state.relics.overclockRelic, skillCooldowns.overclock, activeBuffs.overclock, '3x DPS (15s)');
+        updateSkillButton('skillGolden', 'skillGoldenSub', !!state.relics.goldenRelic, skillCooldowns.golden, activeBuffs.golden, '3x Gold (15s)');
+      }
+
+      function updateSkillButton(btnId, subId, unlocked, cd, activeTime, readyText) {
+        const btn = document.getElementById(btnId);
+        const sub = document.getElementById(subId);
+        if (!unlocked) {
+          btn.disabled = true;
+          sub.textContent = 'Locked';
+          return;
+        }
+        if (activeTime > 0) {
+          btn.disabled = true;
+          sub.textContent = `ACTIVE ${activeTime.toFixed(1)}s`;
+          btn.classList.add('border-amber-400');
+        } else if (cd > 0) {
+          btn.disabled = true;
+          sub.textContent = `CD ${Math.ceil(cd)}s`;
+          btn.classList.remove('border-amber-400');
+        } else {
+          btn.disabled = false;
+          sub.textContent = readyText;
+          btn.classList.remove('border-amber-400');
+        }
+      }
+
+      /* --------------------------------------------------------------------------
+         10. INTERACTION & PURCHASE HANDLERS
+         -------------------------------------------------------------------------- */
+      function mineBlockClick(clientX, clientY, isWeakSpot = false) {
+        sfx.init();
+        comboPoints = Math.min(100, comboPoints + (isWeakSpot ? 22 : 9));
+        const wrapper = document.getElementById('blockWrapper');
+        const rect = wrapper.getBoundingClientRect();
+        const relX = clientX ? clientX - rect.left : rect.width / 2;
+        const relY = clientY ? clientY - rect.top : rect.height / 2;
+
+        dealDamageToBlock(getClickDamage(), {
+          isClick: true,
+          isWeakSpot,
+          x: relX,
+          y: relY
+        });
+
+        if (isWeakSpot) {
+          hideWeakSpot();
+        }
+        renderDynamicLists();
+      }
+
+      document.getElementById('blockWrapper').addEventListener('pointerdown', (e) => {
+        if (e.target.id === 'weakSpot') return;
+        mineBlockClick(e.clientX, e.clientY, false);
+      });
+
+      document.getElementById('weakSpot').addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        mineBlockClick(e.clientX, e.clientY, true);
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' && document.activeElement.tagName !== 'BUTTON') {
+          e.preventDefault();
+          mineBlockClick(null, null, false);
+        }
+      });
+
+      // Realm Navigation
+      document.getElementById('btnPrevRealm').addEventListener('click', () => {
+        if (state.currentRealm > 0) {
+          state.currentRealm--;
+          spawnBlockForRealm(state.currentRealm, false);
+          updateHudAndArena();
+        }
+      });
+
+      document.getElementById('btnNextRealm').addEventListener('click', () => {
+        if (state.currentRealm < state.maxRealmUnlocked) {
+          state.currentRealm++;
+          spawnBlockForRealm(state.currentRealm, false);
+          updateHudAndArena();
+        }
+      });
+
+      // Pickaxe Sharpen & Tier Craft
+      document.getElementById('btnUpgradePickLevel').addEventListener('click', () => {
+        sfx.init();
+        const cost = getSharpenCost();
+        if (state.gold >= cost) {
+          state.gold -= cost;
+          state.pickLevel++;
+          sfx.playUpgrade();
+          renderDynamicLists();
+        }
+      });
+
+      document.getElementById('btnCraftNextPick').addEventListener('click', () => {
+        sfx.init();
+        if (state.pickTier + 1 < PICKAXE_TIERS.length) {
+          const nextPick = PICKAXE_TIERS[state.pickTier + 1];
+          if (state.gold >= nextPick.cost) {
+            state.gold -= nextPick.cost;
+            state.pickTier++;
+            state.pickLevel = 1;
+            sfx.playUpgrade();
+            showToast(`⛏️ Crafted ${nextPick.name}!`, 'amber');
+            renderDynamicLists();
+          }
+        }
+      });
+
+      // Delegated Clicks for Enchants, Miners, Relics, Starlight & Quests
+      document.addEventListener('click', (e) => {
+        const encBtn = e.target.closest('.enc-buy-btn');
+        if (encBtn) {
+          sfx.init();
+          const id = encBtn.dataset.enc;
+          const def = ENCHANTS.find(x => x.id === id);
+          const lvl = state.enchants[id] || 0;
+          const cost = Math.floor(def.baseCost * Math.pow(def.costMult, lvl));
+          if (lvl < def.max && state.gold >= cost) {
+            state.gold -= cost;
+            state.enchants[id] = lvl + 1;
+            sfx.playUpgrade();
+            renderDynamicLists();
+          }
+          return;
+        }
+
+        const minerBtn = e.target.closest('.miner-buy-btn');
+        if (minerBtn) {
+          sfx.init();
+          const id = minerBtn.dataset.miner;
+          const def = MINERS.find(x => x.id === id);
+          const cost = getBulkMinerCost(def, buyMultiplier);
+          if (state.gold >= cost) {
+            state.gold -= cost;
+            state.miners[id] = (state.miners[id] || 0) + buyMultiplier;
+            sfx.playUpgrade();
+            renderDynamicLists();
+          }
+          return;
+        }
+
+        const relicBtn = e.target.closest('.relic-buy-btn');
+        if (relicBtn) {
+          sfx.init();
+          const id = relicBtn.dataset.relic;
+          const def = RELICS.find(x => x.id === id);
+          const c = def.cost;
+          if (!state.relics[id] && state.gems.emerald >= c.emerald && state.gems.ruby >= c.ruby && state.gems.sapphire >= c.sapphire && state.gems.void >= c.void) {
+            state.gems.emerald -= c.emerald;
+            state.gems.ruby -= c.ruby;
+            state.gems.sapphire -= c.sapphire;
+            state.gems.void -= c.void;
+            state.relics[id] = true;
+            sfx.playUpgrade();
+            showToast(`🔮 Forged ${def.name}!`, 'indigo');
+            renderDynamicLists();
+          }
+          return;
+        }
+
+        const starBtn = e.target.closest('.star-buy-btn');
+        if (starBtn) {
+          sfx.init();
+          const id = starBtn.dataset.star;
+          const def = STARLIGHT_NODES.find(x => x.id === id);
+          const lvl = state.starlight[id] || 0;
+          const cost = Math.floor(def.baseCost * Math.pow(def.mult, lvl));
+          if (lvl < def.max && state.astralShards >= cost) {
+            state.astralShards -= cost;
+            state.starlight[id] = lvl + 1;
+            sfx.playUpgrade();
+            renderDynamicLists();
+          }
+          return;
+        }
+
+        const questBtn = e.target.closest('.quest-claim-btn');
+        if (questBtn) {
+          sfx.init();
+          const id = questBtn.dataset.quest;
+          const q = QUEST_DEFS.find(x => x.id === id);
+          if (q && !state.claimedQuests[id] && getQuestCurrentValue(q) >= q.target) {
+            state.claimedQuests[id] = true;
+            if (q.reward.gold) {
+              state.gold += q.reward.gold;
+              state.lifetimeGold += q.reward.gold;
+              state.totalRunGold += q.reward.gold;
+            }
+            if (q.reward.emerald) state.gems.emerald += q.reward.emerald;
+            if (q.reward.ruby) state.gems.ruby += q.reward.ruby;
+            if (q.reward.sapphire) state.gems.sapphire += q.reward.sapphire;
+            if (q.reward.void) state.gems.void += q.reward.void;
+            if (q.reward.astral) state.astralShards += q.reward.astral;
+            sfx.playUpgrade();
+            showToast(`🏆 Quest Claimed: ${q.title}!`, 'amber');
+            checkRealmUnlocks();
+            renderDynamicLists();
+          }
+        }
+      });
+
+      // Bulk Buy Multiplier Buttons
+      document.querySelectorAll('.buy-mult-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          buyMultiplier = parseInt(btn.dataset.buy, 10);
+          document.querySelectorAll('.buy-mult-btn').forEach(b => {
+            b.className = 'buy-mult-btn voxel-btn bg-slate-800 text-slate-300 font-black text-xs px-2.5 py-1.5 rounded-lg';
+          });
+          btn.className = 'buy-mult-btn voxel-btn bg-cyan-600 text-slate-950 font-black text-xs px-2.5 py-1.5 rounded-lg';
+          renderMiners();
+        });
+      });
+
+      // Active Relic Skills
+      document.getElementById('skillMeteor').addEventListener('click', () => {
+        if (!state.relics.meteorRelic || skillCooldowns.meteor > 0) return;
+        sfx.init();
+        skillCooldowns.meteor = 20;
+        triggerArenaShake();
+        spawnShatterParticles(28, '#fb923c');
+        dealDamageToBlock(getClickDamage() * 45, { isClick: true, isWeakSpot: true, x: 115, y: 100 });
+        showToast('☄️ METEOR STRIKE IMPACT!', 'amber');
+      });
+
+      document.getElementById('skillOverclock').addEventListener('click', () => {
+        if (!state.relics.overclockRelic || skillCooldowns.overclock > 0) return;
+        sfx.init();
+        skillCooldowns.overclock = 45;
+        activeBuffs.overclock = 15;
+        sfx.playUpgrade();
+        showToast('⚡ OVERCLOCK SURGE: 3x Auto-DPS for 15s!', 'emerald');
+      });
+
+      document.getElementById('skillGolden').addEventListener('click', () => {
+        if (!state.relics.goldenRelic || skillCooldowns.golden > 0) return;
+        sfx.init();
+        skillCooldowns.golden = 50;
+        activeBuffs.golden = 15;
+        sfx.playUpgrade();
+        showToast('👑 GOLD VEIN: 3x Gold Drops for 15s!', 'amber');
+      });
+
+      // Prestige / World Rebirth
+      document.getElementById('btnPrestige').addEventListener('click', () => {
+        const gain = getPendingAstralShards();
+        if (gain <= 0) return;
+        openModal(
+          '🌌 Confirm World Rebirth',
+          `<p>Ascend now to claim <strong class="text-indigo-300 font-mono-num">+${fmt(gain)} Astral Shards</strong>?</p>
+           <p class="text-xs text-slate-400">Your Gold, Pickaxe Tier, Enchantments, and Auto-Miners will reset, while your <strong>Astral Shards, Starlight Tree, Gems, Relics, and Quests</strong> remain forever!</p>`,
+          [
+            { label: 'Cancel', cls: 'bg-slate-800 text-slate-300', action: closeModal },
+            {
+              label: `Ascend (+${fmt(gain)} ✦)`,
+              cls: 'bg-indigo-500 text-slate-950',
+              action: () => {
+                sfx.init();
+                state.astralShards += gain;
+                state.ascensions++;
+                state.totalRunGold = 0;
+                state.currentRealm = 0;
+                state.maxRealmUnlocked = 0;
+                state.realmDepth = [1, 1, 1, 1, 1, 1, 1, 1];
+                state.pickTier = Math.min(PICKAXE_TIERS.length - 1, state.starlight.starStart);
+                state.pickLevel = 1;
+                state.gold = state.starlight.starStart * 500;
+                state.enchants = { fortune: 0, haste: 0, crit: 0, veinminer: 0 };
+                MINERS.forEach(m => { state.miners[m.id] = 0; });
+                spawnBlockForRealm(0, true);
+                sfx.playUpgrade();
+                closeModal();
+                showToast(`🌌 Reborn! Claimed +${fmt(gain)} Astral Shards!`, 'indigo');
+                renderDynamicLists();
+                saveGame();
+              }
+            }
+          ]
+        );
+      });
+
+      // Navigation Tab Switching
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.tab;
+          document.querySelectorAll('.tab-btn').forEach(b => {
+            b.className = 'tab-btn rounded-xl py-2 px-1 text-xs sm:text-sm font-extrabold transition-all text-slate-400 hover:text-slate-200 relative';
+          });
+          btn.className = 'tab-btn active-tab rounded-xl py-2 px-1 text-xs sm:text-sm font-extrabold transition-all bg-slate-800 text-emerald-300 border border-emerald-500/40 relative';
+
+          document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+          document.getElementById('tab-' + target).classList.remove('hidden');
+          renderDynamicLists();
+        });
+      });
+
+      // Mute Toggle
+      document.getElementById('btnMute').addEventListener('click', () => {
+        sfx.muted = !sfx.muted;
+        document.getElementById('muteLabel').textContent = sfx.muted ? '🔇' : '🔊';
+      });
+
+      /* --------------------------------------------------------------------------
+         11. MODAL, SAVE / LOAD & OFFLINE PROGRESS SYSTEM
+         -------------------------------------------------------------------------- */
+      function openModal(title, bodyHtml, buttons = []) {
+        document.getElementById('modalTitle').textContent = title;
+        document.getElementById('modalBody').innerHTML = bodyHtml;
+        const actions = document.getElementById('modalActions');
+        actions.innerHTML = '';
+        buttons.forEach(b => {
+          const btn = document.createElement('button');
+          btn.className = `voxel-btn px-4 py-2 rounded-xl text-xs font-black ${b.cls}`;
+          btn.textContent = b.label;
+          btn.addEventListener('click', b.action);
+          actions.appendChild(btn);
+        });
+        const overlay = document.getElementById('modalOverlay');
+        overlay.classList.remove('hidden');
+        overlay.classList.add('flex');
+      }
+
+      function closeModal() {
+        const overlay = document.getElementById('modalOverlay');
+        overlay.classList.add('hidden');
+        overlay.classList.remove('flex');
+      }
+
+      document.getElementById('btnCloseModal').addEventListener('click', closeModal);
+
+      document.getElementById('btnSaveModal').addEventListener('click', () => {
+        openModal(
+          '⚙️ Forge Data & Settings',
+          `<p class="text-xs text-slate-400">Your progress auto-saves every 10 seconds to your browser.</p>
+           <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs font-mono-num space-y-1">
+             <div>Total Blocks Shattered: <span class="text-emerald-300">${fmt(state.stats.blocksBroken)}</span></div>
+             <div>Total Manual Strikes: <span class="text-cyan-300">${fmt(state.stats.clicks)}</span></div>
+             <div>Critical Hits Landed: <span class="text-amber-300">${fmt(state.stats.crits)}</span></div>
+           </div>`,
+          [
+            {
+              label: 'Save Now',
+              cls: 'bg-emerald-500 text-slate-950',
+              action: () => { saveGame(); showToast('💾 Progress Saved!', 'emerald'); closeModal(); }
+            },
+            {
+              label: 'Hard Reset',
+              cls: 'bg-rose-600 text-white',
+              action: () => {
+                localStorage.removeItem(SAVE_KEY);
+                state = createDefaultState();
+                spawnBlockForRealm(0, true);
+                renderDynamicLists();
+                closeModal();
+                showToast('🔄 Save data reset to beginning.', 'amber');
+              }
+            },
+            { label: 'Close', cls: 'bg-slate-800 text-slate-300', action: closeModal }
+          ]
+        );
+      });
+
+      function saveGame() {
+        try {
+          state.lastSaveTime = Date.now();
+          localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+        } catch (e) {}
+      }
+
+      function loadGame() {
+        try {
+          const raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          state = Object.assign(createDefaultState(), parsed);
+          state.gems = Object.assign({ emerald: 0, ruby: 0, sapphire: 0, void: 0 }, parsed.gems || {});
+          state.enchants = Object.assign({ fortune: 0, haste: 0, crit: 0, veinminer: 0 }, parsed.enchants || {});
+          state.starlight = Object.assign({ starClick: 0, starIdle: 0, starGreed: 0, starStart: 0 }, parsed.starlight || {});
+          state.stats = Object.assign({ clicks: 0, blocksBroken: 0, crits: 0 }, parsed.stats || {});
+
+          // Calculate Offline Idle Earnings (up to 8 hours)
+          const elapsedSec = Math.min(28800, Math.max(0, (Date.now() - (state.lastSaveTime || Date.now())) / 1000));
+          const dps = getAutoDps();
+          if (elapsedSec > 30 && dps > 0) {
+            const offlineEfficiency = 0.5 + state.starlight.starIdle * 0.05;
+            const estBlocks = (dps * elapsedSec * offlineEfficiency) / Math.max(10, state.blockMaxHp);
+            const offlineGold = Math.floor(estBlocks * 4 * getGoldMultiplier());
+            if (offlineGold > 0) {
+              state.gold += offlineGold;
+              state.lifetimeGold += offlineGold;
+              state.totalRunGold += offlineGold;
+              checkRealmUnlocks();
+              openModal(
+                '🌙 Welcome Back, Forgemaster!',
+                `<p>While you were away for <strong class="text-cyan-300">${Math.floor(elapsedSec / 60)}m ${Math.floor(elapsedSec % 60)}s</strong>, your automated fleet kept mining!</p>
+                 <div class="bg-slate-950 border border-amber-500/30 rounded-xl p-3 text-center">
+                   <div class="text-xs text-slate-400 uppercase font-bold">Offline Gold Earned</div>
+                   <div class="font-mono-num text-2xl font-black text-amber-300 mt-1">+${fmt(offlineGold)}</div>
+                 </div>`,
+                [{ label: 'Collect Loot!', cls: 'bg-emerald-500 text-slate-950', action: closeModal }]
+              );
+            }
+          }
+        } catch (e) {}
+      }
+
+      /* --------------------------------------------------------------------------
+         12. MAIN SIMULATION LOOP (60 FPS TICK)
+         -------------------------------------------------------------------------- */
+      let lastTime = performance.now();
+      let uiRefreshTimer = 0;
+      let autoSaveTimer = 0;
+      let weakSpotSpawnCd = 4.5;
+
+      function gameLoop(now) {
+        const dt = Math.min(0.1, (now - lastTime) / 1000);
+        lastTime = now;
+
+        // 1. Auto-Miner DPS Damage
+        const dps = getAutoDps();
+        if (dps > 0) {
+          dealDamageToBlock(dps * dt, { isClick: false });
+        }
+
+        // 2. Combo Frenzy Decay
+        if (comboPoints > 0) {
+          comboPoints = Math.max(0, comboPoints - 16 * dt);
+        }
+
+        // 3. Skill Cooldowns & Buff Timers
+        ['meteor', 'overclock', 'golden'].forEach(k => {
+          if (skillCooldowns[k] > 0) skillCooldowns[k] = Math.max(0, skillCooldowns[k] - dt);
+        });
+        ['overclock', 'golden'].forEach(k => {
+          if (activeBuffs[k] > 0) activeBuffs[k] = Math.max(0, activeBuffs[k] - dt);
+        });
+
+        // 4. Critical Weak-Spot Spawner & Lifetime
+        if (weakSpotActive) {
+          weakSpotTimer -= dt;
+          if (weakSpotTimer <= 0) hideWeakSpot();
+        } else {
+          weakSpotSpawnCd -= dt;
+          if (weakSpotSpawnCd <= 0) {
+            spawnWeakSpot();
+            weakSpotSpawnCd = state.relics.weakspotLens ? (3.5 + Math.random() * 2.5) : (7.0 + Math.random() * 4.0);
+          }
+        }
+
+        // 5. Periodic Button State Refresh (every 0.35s for crisp affordability updates)
+        uiRefreshTimer += dt;
+        if (uiRefreshTimer >= 0.35) {
+          uiRefreshTimer = 0;
+          renderDynamicLists();
+        }
+
+        // 6. Auto-Save every 10 seconds
+        autoSaveTimer += dt;
+        if (autoSaveTimer >= 10) {
+          autoSaveTimer = 0;
+          saveGame();
+        }
+
+        updateHudAndArena();
+        requestAnimationFrame(gameLoop);
+      }
+
+      // Initialize Game on Window Load
+      window.onload = function () {
+        loadGame();
+        applyRealmTheme(state.currentRealm);
+        if (!state.blockMaxHp || state.blockMaxHp <= 0) {
+          spawnBlockForRealm(state.currentRealm, true);
+        }
+        renderDynamicLists();
+        updateHudAndArena();
+        requestAnimationFrame(gameLoop);
+      };
+    })();
+  </script>
+</body>
+</html>
